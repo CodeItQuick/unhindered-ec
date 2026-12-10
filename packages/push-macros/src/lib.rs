@@ -7,6 +7,7 @@ use syn::{DeriveInput, spanned::Spanned};
 use crate::push_state::{parsing::parse_fields, printing::derive_has_stack::derive_has_stack};
 
 mod doctest_tokenstream;
+mod flatten_enum_iter;
 mod push_state;
 
 /// A macro for generating the corresponding code to create a new push state
@@ -17,12 +18,12 @@ mod push_state;
 /// ```text
 /// #[push_state(!default_enabled_feature, default_disabled_feature)]
 /// ```
-/// This would set the default_enabled_feature to be disabled
-/// and the default_disabled_feature to enabled
+/// This would set the `default_enabled_feature` to be disabled
+/// and the `default_disabled_feature` to enabled
 ///
 /// # Features
-/// ## HasStack (enabled by default)
-/// This derives the HasStack trait for all stacks in the state.
+/// ## `HasStack` (enabled by default)
+/// This derives the `HasStack` trait for all stacks in the state.
 /// You need to indicate which fields are stacks
 /// using the `#[stack]` attribute on the corresponding field.
 ///
@@ -114,7 +115,7 @@ pub fn push_state(
                 &stacks,
                 &exec_stack,
                 input_instructions,
-                max_instruction_steps,
+                &max_instruction_steps,
             )
         })
         .transpose()?;
@@ -124,4 +125,19 @@ pub fn push_state(
         #has_stack_derives
         #builder
     })
+}
+
+/// Derives `strum::IntoEnumIterator` for an enum.
+///
+/// A unit variant gives one value. A variant with one unnamed field gives one
+/// value, with `Default::default()` as the field. A variant with `#[flatten]`
+/// gives each value of `iter()` of its field type, so that type must implement
+/// `strum::IntoEnumIterator`.
+///
+/// Like the strum derives, this derive copies only the `where` clause of the
+/// enum into the impl.
+#[manyhow::manyhow(proc_macro_derive(FlattenEnumIter, attributes(flatten)))]
+pub fn flatten_enum_iter(tokens: proc_macro2::TokenStream) -> manyhow::Result {
+    let input: DeriveInput = syn::parse2(tokens)?;
+    Ok(flatten_enum_iter::derive_flatten_enum_iter(&input)?)
 }

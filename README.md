@@ -147,3 +147,44 @@ See [LICENSE-APACHE](LICENSE-APACHE), [LICENSE-MIT](LICENSE-MIT), and [COPYRIGHT
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
 dual licensed as above, without any additional terms or conditions.
+
+## Contributors
+
+<!-- readme: contributors -start -->
+<table>
+	<tbody>
+		<tr>
+            <td align="center">
+                <a href="https://github.com/NicMcPhee">
+                    <img src="https://avatars.githubusercontent.com/u/302297?v=4" width="100;" alt="NicMcPhee"/>
+                    <br />
+                    <sub><b>Nic McPhee</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/JustusFluegel">
+                    <img src="https://avatars.githubusercontent.com/u/29926093?v=4" width="100;" alt="JustusFluegel"/>
+                    <br />
+                    <sub><b>Justus Bastian Flügel</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/GregoryPetterson">
+                    <img src="https://avatars.githubusercontent.com/u/89867803?v=4" width="100;" alt="GregoryPetterson"/>
+                    <br />
+                    <sub><b>GregoryPetterson</b></sub>
+                </a>
+            </td>
+            <td align="center">
+                <a href="https://github.com/dbalcomb">
+                    <img src="https://avatars.githubusercontent.com/u/1087697?v=4" width="100;" alt="dbalcomb"/>
+                    <br />
+                    <sub><b>Daniel Balcomb</b></sub>
+                </a>
+            </td>
+		</tr>
+	<tbody>
+</table>
+<!-- readme: contributors -end -->
+
+And many awesome people on twitch ...
