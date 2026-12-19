@@ -4,6 +4,7 @@ use ec_core::{
     individual::{ec::WithScorer, scorer::FnScorer},
     operator::{
         Composable,
+        evolver::{Evolver, Parallel},
         genome_extractor::GenomeExtractor,
         genome_scorer::GenomeScorer,
         mutator::Mutate,
@@ -55,7 +56,7 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     //
     // Finally we sample a single initial population from that
     // distribution.
-    let initial_population: Vec<_> = StandardUniform // impl Distribution<bool>
+    let population: Vec<_> = StandardUniform // impl Distribution<bool>
         .to_collection(bit_length) // impl Distribution<Bitstring>
         .with_scorer(scorer) // impl Distribution<Individual>
         .into_collection(population_size) // impl Distribution<Population>
@@ -83,14 +84,14 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         .then(Mutate::new(WithOneOverLength))
         .wrap::<GenomeScorer<_, _>>(scorer);
 
-    // Create the initial generation from the operator pipeline and the initial
-    // population
-    let mut generation = Generation::new(make_new_individual, initial_population);
+    // Use the operator pipeline to build each new generation in parallel.
+    let evolver = Parallel::new(make_new_individual);
+
+    let mut generation = (0, population);
 
     // Run evolution for `max_generations`.
     for generation_number in 0..max_generations {
-        // Update the `generation` in place, parallelized for each individual.
-        generation.par_next()?;
+        generation = evolver.evolve(generation, &mut rng)?;
 
         // Select a "best" individual, i.e., an individual with the highest
         // score.

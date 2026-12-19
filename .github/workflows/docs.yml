@@ -1,0 +1,70 @@
+name: documentation
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      RUSTDOCFLAGS: >-
+        -Dwarnings
+        -Zunstable-options
+        --enable-index-page
+        --generate-link-to-definition
+        --generate-macro-expansion
+    steps:
+      - name: Checkout the code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Setup requirements
+        uses: ./.github/actions/setup-rust-env
+        with:
+          toolchain: nightly
+          tools: mdbook@0.5.4, lychee@0.24.2
+
+      - name: Build and link-check workspace rustdoc
+        run: cargo doc -Zunstable-options -Zrustdoc-scrape-examples -Zrustdoc-map --workspace --no-deps --examples
+
+      - name: Build mdBook
+        run: mdbook build docs
+
+      - name: Assemble site directory
+        run: |
+          rm -rf _site
+          mkdir -p _site/api
+          cp -r docs/book/* _site/
+          cp -r target/doc/* _site/api/
+
+      - name: Check internal links across mdbook and rustdoc
+        run: lychee --offline --root-dir "$PWD/_site" --exclude-path '_site/404\.html$' _site
+
+      - name: Upload Pages artifact
+        # v5.0.0
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: "pages"
+      cancel-in-progress: false
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        # v5.0.1
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346

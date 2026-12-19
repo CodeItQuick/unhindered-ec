@@ -336,14 +336,14 @@ where
     type Error = Infallible;
 
     fn mutate<R: Rng + ?Sized>(&self, genome: G, rng: &mut R) -> Result<G, Self::Error> {
-        if genome.size() == 0 {
-            if let Some(addition_rate) = self.empty_addition_rate {
-                return Ok(rng
-                    .random_bool(addition_rate)
-                    .then(|| self.new_gene::<G, R>(rng))
-                    .into_iter()
-                    .collect());
-            }
+        if genome.size() == 0
+            && let Some(addition_rate) = self.empty_addition_rate
+        {
+            return Ok(rng
+                .random_bool(addition_rate)
+                .then(|| self.new_gene::<G, R>(rng))
+                .into_iter()
+                .collect());
         }
         // Addition pass
         Ok(genome
@@ -482,7 +482,7 @@ mod test {
         // Since we don't add genes to empty genomes, this should still be an
         // empty genome
         let Ok(child) = umad.mutate(parent, &mut rng);
-        assert_eq!(child, []);
+        assert_eq!(child, [' '; 0]);
     }
 
     #[test]

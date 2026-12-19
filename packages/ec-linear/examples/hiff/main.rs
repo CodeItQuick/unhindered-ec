@@ -15,16 +15,15 @@ use ec_core::{
     individual::{ec::WithScorer, scorer::FnScorer},
     operator::{
         Composable,
+        evolver::{Evolver, Serial},
         genome_extractor::GenomeExtractor,
         genome_scorer::GenomeScorer,
         mutator::Mutate,
         recombinator::Recombine,
-        selector::{
-            Select, Selector, best::Best, dyn_weighted::DynWeighted, lexicase::Lexicase,
-            tournament::Tournament,
-        },
+        selector::{Select, Selector, best::Best, lexicase::Lexicase, tournament::Tournament},
     },
     performance::{score_value::ScoreValue, test_results::TestResults},
+    weighted::{Weighted, with_weighted_item::WithWeightedItem},
 };
 use ec_linear::{
     genome::bitstring::Bitstring, mutator::with_one_over_length::WithOneOverLength,
@@ -33,7 +32,7 @@ use ec_linear::{
 use miette::ensure;
 use rand::{distr::StandardUniform, prelude::Distribution, rng};
 
-use crate::args::{CliArgs, RunModel};
+use crate::args::CliArgs;
 
 #[must_use]
 fn hiff(bits: &[bool]) -> (bool, TestResults<ScoreValue<usize>>) {
@@ -71,9 +70,9 @@ fn main() -> miette::Result<()> {
 
     let num_test_cases = 2 * bit_length - 1;
 
-    let selector = DynWeighted::new(Best, 1)
-        .with_selector(Lexicase::new(num_test_cases), 5)
-        .with_selector(Tournament::binary(), population_size - 1);
+    let selector = Weighted::new(Best, 1)
+        .with_item_and_weight(Lexicase::new(num_test_cases), 5)
+        .with_item_and_weight(Tournament::binary(), population_size - 1)?;
 
     let population: Vec<_> = StandardUniform
         .into_collection(bit_length)
@@ -101,19 +100,15 @@ fn main() -> miette::Result<()> {
         .then(Mutate::new(WithOneOverLength))
         .wrap::<GenomeScorer<_, _>>(scorer);
 
-    // generation::new() will take
-    //   * a pipeline that gets us from population -> new individual
-    //   * an initial population.
-    let mut generation = Generation::new(make_new_individual, population);
+    let evolver = Serial::new(make_new_individual).or_parallel_if(run_model.is_parallel());
 
     // TODO: It might be useful to insert some kind of logging system so we can
     //   make this less imperative in nature.
 
+    let mut generation = (0, population);
+
     for generation_number in 0..max_generations {
-        match run_model {
-            RunModel::Serial => generation.serial_next()?,
-            RunModel::Parallel => generation.par_next()?,
-        }
+        generation = evolver.evolve(generation, &mut rng)?;
 
         let best = Best.select(generation.population(), &mut rng)?;
 

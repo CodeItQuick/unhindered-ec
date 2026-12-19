@@ -7,6 +7,7 @@ use ec_core::{
     individual::{ec::WithScorer, scorer::FnScorer},
     operator::{
         Composable,
+        evolver::{Evolver, Serial},
         genome_extractor::GenomeExtractor,
         genome_scorer::GenomeScorer,
         mutator::Mutate,
@@ -33,7 +34,7 @@ use rand::{
 };
 use strum::IntoEnumIterator;
 
-use crate::args::{CliArgs, RunModel};
+use crate::args::CliArgs;
 
 #[derive(Copy, Clone)]
 struct Input([i64; 3]);
@@ -43,7 +44,7 @@ struct Output(i64);
 
 impl Input {
     fn median(&self) -> Output {
-        let Self(mut input) = self;
+        let &Self(mut input) = self;
         input.sort_unstable();
         Output(input[1])
     }
@@ -122,13 +123,12 @@ fn main() -> miette::Result<()> {
         .then(Mutate::new(umad))
         .wrap::<GenomeScorer<_, _>>(scorer);
 
-    let mut generation = Generation::new(make_new_individual, population);
+    let evolver = Serial::new(make_new_individual).or_parallel_if(run_model.is_parallel());
+
+    let mut generation = (0, population);
 
     for generation_number in 0..max_generations {
-        match run_model {
-            RunModel::Serial => generation.serial_next()?,
-            RunModel::Parallel => generation.par_next()?,
-        }
+        generation = evolver.evolve(generation, &mut rng)?;
 
         let best = Best.select(generation.population(), &mut rng)?;
         println!("Generation {generation_number:4} best is {best}");
@@ -194,8 +194,8 @@ fn build_state(
 }
 
 fn compute_error(final_state: &PushState, penalty_value: i128, expected: i64) -> i128 {
-    final_state.stack::<i64>().top().map_or_else(
-        |_| {
+    final_state.stack::<i64>().top().map_or(
+        {
             // TODO: When we introduce proper logging, we probably want to bring
             // this message back at some (generally ignored) log
             // level. eprintln!("INFO: Int stack was empty at end of

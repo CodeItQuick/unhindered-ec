@@ -13,6 +13,7 @@ use ec_core::{
     individual::{ec::WithScorer, scorer::FnScorer},
     operator::{
         Composable,
+        evolver::{Evolver, Serial},
         genome_extractor::GenomeExtractor,
         genome_scorer::GenomeScorer,
         mutator::Mutate,
@@ -34,7 +35,7 @@ use push::{
 };
 use rand::{prelude::Distribution, rng};
 
-use crate::args::{CliArgs, RunModel};
+use crate::args::CliArgs;
 
 /*
  * This is an implementation of the "complex regression" problem from the
@@ -87,8 +88,8 @@ fn build_state(
 }
 
 fn compute_error(final_state: &PushState, penalty_value: Of64, expected: Of64) -> Of64 {
-    final_state.stack::<Of64>().top().map_or_else(
-        |_| {
+    final_state.stack::<Of64>().top().map_or(
+        {
             // TODO: When we introduce proper logging, we probably want to bring
             // this message back at some (generally ignored) log
             // level. eprintln!("INFO: Int stack was empty at end of
@@ -180,16 +181,15 @@ fn main() -> miette::Result<()> {
         .then(Mutate::new(umad))
         .wrap::<GenomeScorer<_, _>>(scorer);
 
-    let mut generation = Generation::new(make_new_individual, population);
+    let evolver = Serial::new(make_new_individual).or_parallel_if(run_model.is_parallel());
 
     // TODO: It might be useful to insert some kind of logging system so we can
     // make this less imperative in nature.
 
+    let mut generation = (0, population);
+
     for generation_number in 0..max_generations {
-        match run_model {
-            RunModel::Serial => generation.serial_next()?,
-            RunModel::Parallel => generation.par_next()?,
-        }
+        generation = evolver.evolve(generation, &mut rng)?;
 
         let best = Best.select(generation.population(), &mut rng)?;
         // TODO: Change 2 to be the smallest number of digits needed for

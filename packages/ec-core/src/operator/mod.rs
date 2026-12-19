@@ -14,6 +14,7 @@ pub use erased::*;
 
 pub mod composable;
 pub mod constant;
+pub mod evolver;
 pub mod genome_extractor;
 pub mod genome_scorer;
 pub mod identity;
@@ -21,8 +22,11 @@ pub mod mutator;
 pub mod recombinator;
 pub mod selector;
 
+mod either;
+
 #[doc(inline)]
 pub use composable::Composable;
+pub use either::Either;
 
 /// An operator in a data pipeline
 ///
